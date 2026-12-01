@@ -87,6 +87,9 @@ def extract_research(response: Any, topic: str, model: str) -> ResearchResult:
 
 
 class OpenAIResearcher:
+    provider_name = "OpenAI"
+    key_env = "OPENAI_API_KEY"
+
     def __init__(self, client: Any | None = None, model: str | None = None):
         self.model = model or settings.openai_model()
         self._client = client

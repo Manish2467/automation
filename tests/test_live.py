@@ -9,13 +9,17 @@ import os
 
 import pytest
 
-from tests.conftest import REAL_ANTHROPIC_KEY, REAL_OPENAI_KEY
+from tests import conftest
 
 LIVE = os.getenv("RUN_LIVE_TESTS") == "1"
+HAS_OPENAI = bool(conftest.REAL_OPENAI_KEY)
+HAS_ANTHROPIC = bool(conftest.REAL_ANTHROPIC_KEY)
 
 
-def _run(monkeypatch, env_name, key, researcher_cls, checker_cls):
-    monkeypatch.setenv(env_name, key)
+def _run(monkeypatch, env_name, researcher_cls, checker_cls):
+    # Read the key straight into the environment. It is never stored in a variable or
+    # passed as an argument, so pytest can't print it in a failure report.
+    monkeypatch.setenv(env_name, getattr(conftest, "REAL_" + env_name.replace("_API_KEY", "_KEY")))
     from core.pipeline import Pipeline
     from core.project_service import ProjectService
 
@@ -39,16 +43,16 @@ def _run(monkeypatch, env_name, key, researcher_cls, checker_cls):
     assert report["overall_verdict"] != "False"  # well-established fact
 
 
-@pytest.mark.skipif(not (LIVE and REAL_OPENAI_KEY), reason="needs OPENAI_API_KEY + RUN_LIVE_TESTS=1")
+@pytest.mark.skipif(not (LIVE and HAS_OPENAI), reason="needs OPENAI_API_KEY + RUN_LIVE_TESTS=1")
 def test_openai_live(monkeypatch):
     from fact_checker.openai_fact_checker import OpenAIFactChecker
     from research.openai_researcher import OpenAIResearcher
-    _run(monkeypatch, "OPENAI_API_KEY", REAL_OPENAI_KEY, OpenAIResearcher, OpenAIFactChecker)
+    _run(monkeypatch, "OPENAI_API_KEY", OpenAIResearcher, OpenAIFactChecker)
 
 
-@pytest.mark.skipif(not (LIVE and REAL_ANTHROPIC_KEY),
+@pytest.mark.skipif(not (LIVE and HAS_ANTHROPIC),
                     reason="needs ANTHROPIC_API_KEY + RUN_LIVE_TESTS=1")
 def test_claude_live(monkeypatch):
     from fact_checker.claude_fact_checker import ClaudeFactChecker
     from research.claude_researcher import ClaudeResearcher
-    _run(monkeypatch, "ANTHROPIC_API_KEY", REAL_ANTHROPIC_KEY, ClaudeResearcher, ClaudeFactChecker)
+    _run(monkeypatch, "ANTHROPIC_API_KEY", ClaudeResearcher, ClaudeFactChecker)

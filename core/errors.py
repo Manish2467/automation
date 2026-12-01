@@ -23,6 +23,11 @@ def friendly_error(exc: Exception, provider: str = "", key: str = "") -> str:
     if name == "AllProvidersFailed":
         return f"Every AI provider failed. {exc}"
     detail = str(exc).strip()[:300]
+    if name == "RateLimitError" and any(
+        w in detail.lower() for w in ("credit", "quota", "billing", "insufficient")
+    ):
+        return (f"{provider or 'The AI service'} account has no credits left. "
+                "Add credits on the provider's billing page, then retry.")
     if name in _HINTS:
         return _HINTS[name].format(provider=provider or "The AI service", key=key or "the API key")
     if name == "BadRequestError":

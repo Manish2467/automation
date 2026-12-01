@@ -71,6 +71,9 @@ def extract_claude_research(responses: list[Any], topic: str, model: str) -> Res
 
 
 class ClaudeResearcher:
+    provider_name = "Claude"
+    key_env = "ANTHROPIC_API_KEY"
+
     def __init__(self, client: Any | None = None, model: str | None = None):
         self.model = model or settings.claude_model()
         self._client = client

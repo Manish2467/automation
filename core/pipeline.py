@@ -51,6 +51,10 @@ def _with_note(message: str, impl: object) -> str:
     return f"{message} ({note})" if note else message
 
 
+def _error_message(exc: Exception, impl: object) -> str:
+    return friendly_error(exc, getattr(impl, "provider_name", ""), getattr(impl, "key_env", ""))
+
+
 class Pipeline:
     def __init__(
         self,
@@ -77,7 +81,7 @@ class Pipeline:
             research = self.researcher.research(project.topic, project.input_type, project.notes)
         except Exception as exc:  # noqa: BLE001 - every failure must be recorded
             log.exception("Research failed for project %s", project_id)
-            msg = friendly_error(exc)
+            msg = _error_message(exc, self.researcher)
             self.repo.update_step(project_id, Stage.RESEARCH, StepStatus.FAILED, msg)
             self.repo.update_status(project_id, ProjectStatus.FAILED)
             return ResearchOutcome(False, msg)
@@ -92,7 +96,7 @@ class Pipeline:
             report = self.fact_checker.check(research, project.input_type)
         except Exception as exc:  # noqa: BLE001
             log.exception("Fact-check failed for project %s", project_id)
-            msg = friendly_error(exc)
+            msg = _error_message(exc, self.fact_checker)
             self.repo.update_step(project_id, Stage.FACT_CHECK, StepStatus.FAILED, msg)
             self.repo.update_status(project_id, ProjectStatus.FAILED)
             return ResearchOutcome(False, msg, research=research)

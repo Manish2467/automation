@@ -192,3 +192,27 @@ def test_no_keys_message_names_both_keys():
 def test_default_order_is_openai_then_claude():
     assert [p.name for p in default_researcher().providers] == ["OpenAI", "Claude"]
     assert [p.name for p in default_fact_checker().providers] == ["OpenAI", "Claude"]
+
+
+# ---------- error wording ----------
+def test_no_credits_is_reported_as_billing_not_rate_limit():
+    from core.errors import friendly_error
+    msg = friendly_error(RateLimitError("Error code: 429 - You have no credits remaining."), "OpenAI")
+    assert msg.startswith("OpenAI account has no credits left")
+    assert "rate limit" in friendly_error(RateLimitError("Too many requests"), "OpenAI")
+
+
+def test_single_provider_error_names_the_provider():
+    service = ProjectService()
+    researcher = OpenAIResearcher(client=FakeClient(
+        create_result=None, error=RateLimitError("You have no credits remaining")))
+    pid = service.submit_topic("Some topic").id
+    out = Pipeline(service, researcher, OpenAIFactChecker(client=FakeClient())).run_research(pid)
+    assert out.message.startswith("OpenAI account has no credits left")
+
+
+def test_live_test_never_holds_key_in_a_variable():
+    import inspect
+    from tests import test_live
+    src = inspect.getsource(test_live)
+    assert "key," not in src and "REAL_OPENAI_KEY," not in src
