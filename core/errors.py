@@ -1,0 +1,30 @@
+"""Turn technical errors into messages a non-programmer can act on."""
+
+from __future__ import annotations
+
+from config.settings import MissingApiKeyError
+
+# The OpenAI and Anthropic SDKs use the same error class names.
+_HINTS = {
+    "AuthenticationError": "{provider} rejected the API key. Check {key} is correct.",
+    "PermissionDeniedError": "Your {provider} account is not allowed to use this model or tool.",
+    "RateLimitError": "{provider} rate limit or billing quota reached. Wait a bit or check billing.",
+    "NotFoundError": "The {provider} model was not found. Check the model name in your .env.",
+    "APIConnectionError": "Could not reach {provider}. Check your internet connection.",
+    "APITimeoutError": "{provider} took too long to answer. Try again.",
+    "InternalServerError": "{provider} had a server problem. Try again later.",
+}
+
+
+def friendly_error(exc: Exception, provider: str = "", key: str = "") -> str:
+    if isinstance(exc, MissingApiKeyError):
+        return str(exc)
+    name = type(exc).__name__
+    if name == "AllProvidersFailed":
+        return f"Every AI provider failed. {exc}"
+    detail = str(exc).strip()[:300]
+    if name in _HINTS:
+        return _HINTS[name].format(provider=provider or "The AI service", key=key or "the API key")
+    if name == "BadRequestError":
+        return f"{provider or 'The AI service'} rejected the request: {detail}"
+    return f"{name}: {detail}"

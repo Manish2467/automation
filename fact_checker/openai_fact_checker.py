@@ -30,7 +30,8 @@ Rules:
   False                 = credible sources contradict it.
   Insufficient evidence = not enough information to decide.
 - Confidence: High / Medium / Low, based on source quality, number and agreement.
-- source_dates: for each source ID, give the publication date only if the research report states it,
+- source_dates: for each source ID, give the publication date only if the research report or the
+  source's "search engine page date" states it,
   in YYYY-MM-DD, YYYY-MM or YYYY format. Otherwise "unknown". Never guess a date.
 """
 
@@ -42,7 +43,9 @@ class FactChecker(Protocol):
 def build_prompt(research: ResearchResult, input_type: str) -> str:
     if research.sources:
         source_lines = "\n".join(
-            f"{s.id}: {s.title} ({'cited in report' if s.cited else 'consulted'}) - {s.url}"
+            f"{s.id}: {s.title} ({'cited in report' if s.cited else 'consulted'})"
+            + (f" [search engine page date: {s.date_hint}]" if s.date_hint else "")
+            + f" - {s.url}"
             for s in research.sources
         )
     else:
@@ -79,4 +82,4 @@ class OpenAIFactChecker:
         draft = response.output_parsed
         if draft is None:
             raise RuntimeError("OpenAI did not return a fact-check in the expected format.")
-        return finalise(draft, research, model=self.model)
+        return finalise(draft, research, model=f"OpenAI {self.model}")

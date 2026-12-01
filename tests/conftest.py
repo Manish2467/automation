@@ -12,6 +12,7 @@ from config import settings  # noqa: E402  (loads .env, if present)
 # Remember the real key (if any) for the opt-in live tests, then hide it from
 # every other test so they can never call the paid API by accident.
 REAL_OPENAI_KEY = os.getenv("OPENAI_API_KEY", "")
+REAL_ANTHROPIC_KEY = os.getenv("ANTHROPIC_API_KEY", "")
 
 
 @pytest.fixture(autouse=True)

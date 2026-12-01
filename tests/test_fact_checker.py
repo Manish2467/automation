@@ -89,4 +89,4 @@ def test_fact_checker_uses_structured_output():
     rep = OpenAIFactChecker(client=client, model="m").check(research(), "Topic")
     kind, kwargs = client.responses.calls[0]
     assert kind == "parse" and kwargs["text_format"].__name__ == "FactCheckDraft"
-    assert rep.overall_verdict == "Verified" and rep.model == "m"
+    assert rep.overall_verdict == "Verified" and rep.model == "OpenAI m"

@@ -40,7 +40,7 @@ def test_researcher_sends_web_search_tool():
     assert kwargs["tools"][0]["type"] == "web_search"
     assert "web_search_call.action.sources" in kwargs["include"]
     assert "Topic here" in kwargs["input"]
-    assert r.model == "test-model" and len(r.sources) == 3
+    assert r.model == "OpenAI test-model" and len(r.sources) == 3
 
 
 def test_missing_key_gives_friendly_error():

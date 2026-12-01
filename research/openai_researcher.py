@@ -8,10 +8,10 @@ model wrote - so citations cannot be invented.
 from __future__ import annotations
 
 from typing import Any
-from urllib.parse import urlsplit, urlunsplit
 
 from config import settings
-from research.models import ResearchResult, Source
+from research.models import ResearchResult
+from research.sources import SourceCollector
 
 RESEARCH_INSTRUCTIONS = """\
 You are a careful research assistant for a fact-checked news/explainer video channel.
@@ -38,15 +38,6 @@ Rules:
 """
 
 
-def _normalise_url(url: str) -> str:
-    """Strip tracking bits so the same page is not listed twice."""
-    parts = urlsplit(url.strip())
-    query = "&".join(
-        p for p in parts.query.split("&") if p and not p.lower().startswith("utm_")
-    )
-    return urlunsplit((parts.scheme, parts.netloc.lower(), parts.path.rstrip("/") or "/", query, ""))
-
-
 def _get(obj: Any, name: str, default: Any = None) -> Any:
     """Read a field from an SDK object or a plain dict."""
     if isinstance(obj, dict):
@@ -57,8 +48,7 @@ def _get(obj: Any, name: str, default: Any = None) -> Any:
 def extract_research(response: Any, topic: str, model: str) -> ResearchResult:
     """Turn a Responses API result into a ResearchResult. Pure function (tested offline)."""
     text_parts: list[str] = []
-    cited: dict[str, Source] = {}
-    consulted: dict[str, tuple[str, str]] = {}  # norm url -> (url, title)
+    collector = SourceCollector()
     queries: list[str] = []
 
     for item in _get(response, "output", []) or []:
@@ -72,31 +62,17 @@ def extract_research(response: Any, topic: str, model: str) -> ResearchResult:
                 for q in _get(action, "queries", None) or []:
                     queries.append(q)
                 for src in _get(action, "sources", None) or []:
-                    url = _get(src, "url")
-                    if url:
-                        consulted.setdefault(_normalise_url(url), (url, ""))
+                    collector.add_consulted(_get(src, "url"))
         elif item_type == "message":
             for content in _get(item, "content", []) or []:
                 if _get(content, "type") != "output_text":
                     continue
                 text_parts.append(_get(content, "text", ""))
                 for ann in _get(content, "annotations", []) or []:
-                    if _get(ann, "type") != "url_citation":
-                        continue
-                    url = _get(ann, "url")
-                    if not url:
-                        continue
-                    key = _normalise_url(url)
-                    if key not in cited:
-                        cited[key] = Source(id="", url=url, title=_get(ann, "title", "") or url, cited=True)
+                    if _get(ann, "type") == "url_citation":
+                        collector.add_cited(_get(ann, "url"), _get(ann, "title", ""))
 
-    sources: list[Source] = list(cited.values())
-    for key, (url, title) in consulted.items():
-        if key not in cited:
-            sources.append(Source(id="", url=url, title=title or url, cited=False))
-    for i, src in enumerate(sources, start=1):
-        src.id = f"S{i}"
-
+    sources = collector.sources()
     text = "\n".join(t for t in text_parts if t).strip()
     if not text:
         raise RuntimeError("OpenAI returned no research text.")
@@ -105,7 +81,7 @@ def extract_research(response: Any, topic: str, model: str) -> ResearchResult:
         topic=topic,
         text=text,
         sources=sources,
-        model=model,
+        model=f"OpenAI {model}",
         search_queries=list(dict.fromkeys(queries)),
     )
 

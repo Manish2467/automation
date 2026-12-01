@@ -9,11 +9,14 @@ import json
 import logging
 from dataclasses import dataclass
 
-from config.settings import MissingApiKeyError
+from core.errors import friendly_error
+from core.fallback import FallbackFactChecker, FallbackResearcher, Provider
 from core.project_service import ProjectService
 from database.models import ProjectStatus, Stage, StepStatus
 from fact_checker.models import FactCheckReport
+from fact_checker.claude_fact_checker import ClaudeFactChecker
 from fact_checker.openai_fact_checker import FactChecker, OpenAIFactChecker
+from research.claude_researcher import ClaudeResearcher
 from research.models import Researcher, ResearchResult
 from research.openai_researcher import OpenAIResearcher
 
@@ -28,25 +31,24 @@ class ResearchOutcome:
     report: FactCheckReport | None = None
 
 
-def friendly_error(exc: Exception) -> str:
-    """Turn technical errors into something a non-programmer can act on."""
-    if isinstance(exc, MissingApiKeyError):
-        return str(exc)
-    name = type(exc).__name__
-    hints = {
-        "AuthenticationError": "OpenAI rejected the API key. Check OPENAI_API_KEY is correct.",
-        "PermissionDeniedError": "Your OpenAI account is not allowed to use this model or tool.",
-        "RateLimitError": "OpenAI rate limit or billing quota reached. Wait a bit or check billing.",
-        "NotFoundError": "The OpenAI model was not found. Check OPENAI_MODEL in your .env.",
-        "APIConnectionError": "Could not reach OpenAI. Check your internet connection.",
-        "APITimeoutError": "OpenAI took too long to answer. Try again.",
-        "BadRequestError": "OpenAI rejected the request",
-    }
-    hint = hints.get(name)
-    detail = str(exc).strip()
-    if hint and name == "BadRequestError":
-        return f"{hint}: {detail[:300]}"
-    return hint or f"{name}: {detail[:300]}"
+def default_researcher() -> FallbackResearcher:
+    return FallbackResearcher([
+        Provider("OpenAI", "OPENAI_API_KEY", OpenAIResearcher()),
+        Provider("Claude", "ANTHROPIC_API_KEY", ClaudeResearcher()),
+    ])
+
+
+def default_fact_checker() -> FallbackFactChecker:
+    return FallbackFactChecker([
+        Provider("OpenAI", "OPENAI_API_KEY", OpenAIFactChecker()),
+        Provider("Claude", "ANTHROPIC_API_KEY", ClaudeFactChecker()),
+    ])
+
+
+def _with_note(message: str, impl: object) -> str:
+    """Add 'via Claude — OpenAI failed: …' when a fallback wrapper was used."""
+    note = impl.describe() if hasattr(impl, "describe") else ""
+    return f"{message} ({note})" if note else message
 
 
 class Pipeline:
@@ -58,8 +60,8 @@ class Pipeline:
     ):
         self.service = service or ProjectService()
         self.repo = self.service.repo
-        self.researcher = researcher or OpenAIResearcher()
-        self.fact_checker = fact_checker or OpenAIFactChecker()
+        self.researcher = researcher or default_researcher()
+        self.fact_checker = fact_checker or default_fact_checker()
 
     def run_research(self, project_id: int) -> ResearchOutcome:
         project = self.service.get_project(project_id)
@@ -81,7 +83,7 @@ class Pipeline:
             return ResearchOutcome(False, msg)
         self.repo.update_step(
             project_id, Stage.RESEARCH, StepStatus.COMPLETED,
-            f"{len(research.sources)} sources found",
+            _with_note(f"{len(research.sources)} sources found", self.researcher),
         )
 
         # --- step 2: fact-check ---
@@ -109,7 +111,9 @@ class Pipeline:
         (folder / "research.json").write_text(json.dumps(research.to_dict(), indent=2))
         (folder / "fact_check.json").write_text(report.model_dump_json(indent=2))
 
-        verdict_msg = f"{report.overall_verdict} ({report.overall_confidence} confidence)"
+        verdict_msg = _with_note(
+            f"{report.overall_verdict} ({report.overall_confidence} confidence)", self.fact_checker
+        )
         if report.can_proceed:
             self.repo.update_step(project_id, Stage.FACT_CHECK, StepStatus.COMPLETED, verdict_msg)
             self.repo.update_status(project_id, ProjectStatus.IN_PROGRESS)

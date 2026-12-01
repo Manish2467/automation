@@ -15,6 +15,7 @@ class Source:
     title: str
     cited: bool  # True = quoted in the research text, False = only consulted
     published_date: str = "unknown"  # filled in by the fact-checker if stated
+    date_hint: str = ""  # page age reported by the search engine, if any
 
 
 @dataclass

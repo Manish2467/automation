@@ -41,6 +41,7 @@ class ApiKeyInfo:
 # phase that uses them is built.
 API_KEYS: tuple[ApiKeyInfo, ...] = (
     ApiKeyInfo("OPENAI_API_KEY", "OpenAI (research, fact-checking, scripts)", 2),
+    ApiKeyInfo("ANTHROPIC_API_KEY", "Claude (backup if OpenAI fails)", 2),
     ApiKeyInfo("ELEVENLABS_API_KEY", "ElevenLabs (voiceover)", 4),
     ApiKeyInfo("CREATOMATE_API_KEY", "Creatomate (optional video rendering)", 5),
     ApiKeyInfo("YOUTUBE_CLIENT_SECRETS_FILE", "YouTube Shorts", 6),
@@ -52,6 +53,22 @@ API_KEYS: tuple[ApiKeyInfo, ...] = (
 def openai_model() -> str:
     """OpenAI model used for research and fact-checking (change it in .env)."""
     return os.getenv("OPENAI_MODEL", "").strip() or "gpt-5.4-mini"
+
+
+def claude_model() -> str:
+    """Claude model used as the backup for research and fact-checking."""
+    return os.getenv("CLAUDE_MODEL", "").strip() or "claude-opus-5-5"
+
+
+# Research/fact-check providers, tried in this order. Each entry: (name, key).
+AI_PROVIDERS: tuple[tuple[str, str], ...] = (
+    ("OpenAI", "OPENAI_API_KEY"),
+    ("Claude", "ANTHROPIC_API_KEY"),
+)
+
+
+def any_research_provider_configured() -> bool:
+    return any(is_key_configured(key) for _, key in AI_PROVIDERS)
 
 
 class MissingApiKeyError(RuntimeError):

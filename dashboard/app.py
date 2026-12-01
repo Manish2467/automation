@@ -107,7 +107,7 @@ def render_submission_form() -> None:
             st.error(str(exc))
             return
         st.session_state.selected_project_id = project.id
-        if settings.is_key_configured("OPENAI_API_KEY"):
+        if settings.any_research_provider_configured():
             run_research_with_status(project.id)
         st.rerun()
 
@@ -139,10 +139,11 @@ def render_research_tab(project: Project) -> None:
         if step.status == StepStatus.FAILED:
             st.error(f"{step.stage.label} failed: {step.message}")
 
-    key_ok = settings.is_key_configured("OPENAI_API_KEY")
+    key_ok = settings.any_research_provider_configured()
     if not key_ok:
-        st.warning("OPENAI_API_KEY is not set, so research can't run yet. "
-                   "Add it to your .env file (see README) and restart the app.")
+        st.warning("No AI key is set, so research can't run yet. Add OPENAI_API_KEY "
+                   "(and optionally ANTHROPIC_API_KEY as a backup) to your .env file "
+                   "(see README) and restart the app.")
 
     report = service.get_research_report(project.id)
     if report is None:
@@ -151,6 +152,8 @@ def render_research_tab(project: Project) -> None:
             st.info("Research hasn't run yet for this project.")
         label = "🔁 Retry research" if failed else "🔎 Run research & fact-check"
     else:
+        st.caption(f"Research step: {research_step.message or '—'}  \n"
+                   f"Fact-check step: {check_step.message or '—'}")
         render_report(report)
         label = "🔁 Re-run research"
 
@@ -173,6 +176,8 @@ def render_report(report: dict) -> None:
     else:
         st.error(banner + "  \n⛔ Workflow stopped: this project will not be scripted or published.")
 
+    st.caption(f"Research by {research.get('model') or '?'} · "
+               f"Fact-check by {fc.get('model') or '?'}")
     st.markdown(f"**Claim tested:** {_md(fc['original_claim'])}")
     st.write(fc["summary"])
 

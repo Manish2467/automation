@@ -79,3 +79,52 @@ class FakeResponses:
 class FakeClient:
     def __init__(self, **kwargs):
         self.responses = FakeResponses(**kwargs)
+
+
+# ---------------- Claude (Anthropic) fakes ----------------
+def fake_claude_search_response(stop_reason="end_turn", text="Octopuses have three hearts.") -> dict:
+    """Shaped like a Messages API result using the web_search server tool."""
+    return {
+        "stop_reason": stop_reason,
+        "content": [
+            {"type": "server_tool_use", "id": "srvtoolu_1", "name": "web_search",
+             "input": {"query": "octopus hearts"}},
+            {"type": "web_search_tool_result", "tool_use_id": "srvtoolu_1", "content": [
+                {"type": "web_search_result", "url": "https://www.britannica.com/octopus",
+                 "title": "Octopus | Britannica", "page_age": "March 3, 2024", "encrypted_content": "x"},
+                {"type": "web_search_result", "url": "https://consulted.example.org/a",
+                 "title": "Consulted page", "page_age": None, "encrypted_content": "x"},
+            ]},
+            {"type": "text", "text": text, "citations": [
+                {"type": "web_search_result_location", "url": "https://www.britannica.com/octopus",
+                 "title": "Octopus | Britannica", "cited_text": "three hearts", "encrypted_index": "x"},
+            ]},
+        ],
+    }
+
+
+class FakeClaudeMessages:
+    def __init__(self, create_results=None, parse_result=None, error=None, stop_reason="end_turn"):
+        self.create_results = list(create_results or [])
+        self.parse_result = parse_result
+        self.error = error
+        self.stop_reason = stop_reason
+        self.calls: list[tuple[str, dict]] = []
+
+    def create(self, **kwargs):
+        self.calls.append(("create", {**kwargs, "messages": list(kwargs["messages"])}))
+        if self.error:
+            raise self.error
+        return self.create_results.pop(0)
+
+    def parse(self, **kwargs):
+        self.calls.append(("parse", kwargs))
+        if self.error:
+            raise self.error
+        return SimpleNamespace(parsed_output=self.parse_result, stop_reason=self.stop_reason,
+                               stop_details=None)
+
+
+class FakeClaudeClient:
+    def __init__(self, **kwargs):
+        self.beta = SimpleNamespace(messages=FakeClaudeMessages(**kwargs))

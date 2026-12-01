@@ -108,5 +108,5 @@ def test_without_key_project_is_saved_and_research_button_disabled():
     at.get("form_submit_button")[0].click().run()
     assert not at.exception, at.exception
     assert at.title[0].value == "Project #1"
-    assert "OPENAI_API_KEY is not set" in all_text(at)
+    assert "No AI key is set" in all_text(at)
     assert at.button(key="run_research").disabled is True
