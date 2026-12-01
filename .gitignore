@@ -1,0 +1,14 @@
+# Secrets - NEVER commit these
+.env
+*.secret.json
+client_secret*.json
+token*.json
+
+# Generated data (database, audio, video)
+data/
+
+# Python
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/

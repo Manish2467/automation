@@ -1,0 +1,6 @@
+# Phase 1
+streamlit>=1.67,<2
+python-dotenv>=1.2,<2
+
+# Testing
+pytest>=9,<10
