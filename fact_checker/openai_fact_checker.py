@@ -68,11 +68,10 @@ class OpenAIFactChecker:
     @property
     def client(self) -> Any:
         if self._client is None:
+            api_key = settings.require_key("OPENAI_API_KEY")  # check the key before the import
             from openai import OpenAI
 
-            self._client = OpenAI(
-                api_key=settings.require_key("OPENAI_API_KEY"), timeout=180, max_retries=2
-            )
+            self._client = OpenAI(api_key=api_key, timeout=180, max_retries=2)
         return self._client
 
     def check(self, research: ResearchResult, input_type: str) -> FactCheckReport:

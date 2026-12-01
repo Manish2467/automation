@@ -216,3 +216,25 @@ def test_live_test_never_holds_key_in_a_variable():
     from tests import test_live
     src = inspect.getsource(test_live)
     assert "key," not in src and "REAL_OPENAI_KEY," not in src
+
+
+def test_missing_package_message_tells_user_what_to_run():
+    from core.errors import friendly_error
+    msg = friendly_error(ModuleNotFoundError("No module named 'anthropic'", name="anthropic"), "Claude")
+    assert "'anthropic' Python package is not installed" in msg
+    assert "pip install -r requirements.txt" in msg
+
+
+def test_missing_key_is_reported_before_package_is_imported(monkeypatch):
+    import builtins
+    from config.settings import MissingApiKeyError
+    real_import = builtins.__import__
+
+    def no_anthropic(name, *a, **k):
+        if name == "anthropic":
+            raise ModuleNotFoundError("No module named 'anthropic'", name="anthropic")
+        return real_import(name, *a, **k)
+
+    monkeypatch.setattr(builtins, "__import__", no_anthropic)
+    with pytest.raises(MissingApiKeyError):
+        ClaudeResearcher().research("Topic here", "Topic")

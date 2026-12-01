@@ -81,11 +81,10 @@ class ClaudeResearcher:
     @property
     def client(self) -> Any:
         if self._client is None:
+            api_key = settings.require_key("ANTHROPIC_API_KEY")  # check the key before the import
             import anthropic
 
-            self._client = anthropic.Anthropic(
-                api_key=settings.require_key("ANTHROPIC_API_KEY"), timeout=300, max_retries=2
-            )
+            self._client = anthropic.Anthropic(api_key=api_key, timeout=300, max_retries=2)
         return self._client
 
     def research(self, topic: str, input_type: str, notes: str | None = None) -> ResearchResult:

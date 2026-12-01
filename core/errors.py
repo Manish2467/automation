@@ -20,6 +20,9 @@ def friendly_error(exc: Exception, provider: str = "", key: str = "") -> str:
     if isinstance(exc, MissingApiKeyError):
         return str(exc)
     name = type(exc).__name__
+    if isinstance(exc, ModuleNotFoundError):
+        return (f"The '{exc.name}' Python package is not installed. In your terminal run: "
+                "pip install -r requirements.txt  — then restart the app.")
     if name == "AllProvidersFailed":
         return f"Every AI provider failed. {exc}"
     detail = str(exc).strip()[:300]
