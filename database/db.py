@@ -9,7 +9,7 @@ from config import settings
 
 # Bump this and add a step in _MIGRATIONS whenever the schema changes, so
 # existing databases are upgraded instead of wiped.
-SCHEMA_VERSION = 1
+SCHEMA_VERSION = 2
 
 _MIGRATIONS: dict[int, str] = {
     1: """
@@ -36,6 +36,17 @@ _MIGRATIONS: dict[int, str] = {
     );
 
     CREATE INDEX IF NOT EXISTS idx_projects_created ON projects(created_at);
+    """,
+    2: """
+    CREATE TABLE IF NOT EXISTS research_reports (
+        project_id         INTEGER PRIMARY KEY REFERENCES projects(id) ON DELETE CASCADE,
+        research_json      TEXT NOT NULL,
+        fact_check_json    TEXT NOT NULL,
+        overall_verdict    TEXT NOT NULL,
+        overall_confidence TEXT NOT NULL,
+        can_proceed        INTEGER NOT NULL,
+        created_at         TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ', 'now'))
+    );
     """,
 }
 

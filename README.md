@@ -9,8 +9,8 @@ It's being built in phases:
 | Phase | What it adds | Status |
 |---|---|---|
 | 1 | Dashboard, database, topic submission | ✅ Done |
-| 2 | OpenAI research and fact-checking | ⏳ Next |
-| 3 | Script generation (30 / 60 / 90 s) | — |
+| 2 | OpenAI research and fact-checking | ✅ Built (live test pending your API key) |
+| 3 | Script generation (30 / 60 / 90 s) | ⏳ Next |
 | 4 | ElevenLabs MP3 voiceover | — |
 | 5 | Video rendering (FFmpeg / Creatomate) | — |
 | 6 | Publishing to YouTube, Instagram, TikTok, Facebook | — |
@@ -23,8 +23,8 @@ dashboard/          The screen you use (Streamlit). Never sees API keys.
 core/               The "manager": checks your input and runs each step in order.
 database/           Saves projects and their progress in a SQLite file.
 config/             Settings. Reads API keys from your private .env file.
-research/           Phase 2
-fact_checker/       Phase 2
+research/           Web research with OpenAI's web_search tool
+fact_checker/       Claim-by-claim verdicts + safety rules
 script_generator/   Phase 3
 audio_generator/    Phase 4
 video_generator/    Phase 5
@@ -69,7 +69,8 @@ You need Python 3.10 or newer. Check by running `python3 --version` in a termina
    cp .env.example .env
    ```
 
-   Phase 1 doesn't need any API keys, so you can leave it empty for now.
+   Open `.env` in a text editor and paste your OpenAI key after `OPENAI_API_KEY=`
+   (get one at https://platform.openai.com/api-keys). Save the file and restart the app.
 
 ## Run the app
 
@@ -79,10 +80,33 @@ streamlit run dashboard/app.py
 
 Your browser opens at http://localhost:8501. To stop the app, press `Ctrl+C` in the terminal.
 
+## How fact-checking works
+
+1. **Research.** OpenAI searches the web. Only URLs returned by the search itself are kept,
+   numbered S1, S2, and so on.
+2. **Fact-check.** A second OpenAI call fills in a strict form for each claim: supporting
+   evidence, contradicting evidence, verdict, confidence and source dates. It can refer to
+   sources only by number, never by typing a URL.
+3. **Safety rules** (plain Python, no AI):
+   - Evidence pointing to a source number that doesn't exist is removed.
+   - A claim marked "Verified" with no real supporting source becomes "Insufficient evidence".
+   - The overall verdict is the worst verdict among the claims.
+   - If the overall verdict is False, Unverified or Insufficient evidence, the project is
+     **blocked**. It won't be scripted or published.
+
+Reports are saved in the database and as JSON in `data/projects/project_N/research/`.
+
 ## Run the tests
 
 ```bash
 python -m pytest
+```
+
+Most tests use a fake OpenAI, so they're free and work offline. To test against the
+real OpenAI API (costs a few cents), run:
+
+```bash
+RUN_LIVE_TESTS=1 python -m pytest tests/test_openai_live.py -s
 ```
 
 ## Keeping your keys safe

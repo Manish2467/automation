@@ -6,6 +6,7 @@ talking to SQLite - we could switch to another database later.
 
 from __future__ import annotations
 
+import json
 import sqlite3
 from contextlib import closing
 from pathlib import Path
@@ -93,6 +94,42 @@ class ProjectRepository:
             )
             if cur.rowcount == 0:
                 raise ValueError(f"Project {project_id} not found")
+
+    # ---------- research reports ----------
+    def save_research_report(
+        self,
+        project_id: int,
+        research: dict,
+        fact_check: dict,
+        overall_verdict: str,
+        overall_confidence: str,
+        can_proceed: bool,
+    ) -> None:
+        """Store (or replace, on a re-run) the project's research + fact-check."""
+        with closing(self._connect()) as conn, conn:
+            conn.execute(
+                "INSERT OR REPLACE INTO research_reports (project_id, research_json, "
+                "fact_check_json, overall_verdict, overall_confidence, can_proceed, created_at) "
+                f"VALUES (?, ?, ?, ?, ?, ?, {_NOW})",
+                (project_id, json.dumps(research), json.dumps(fact_check),
+                 overall_verdict, overall_confidence, int(can_proceed)),
+            )
+
+    def get_research_report(self, project_id: int) -> dict | None:
+        with closing(self._connect()) as conn:
+            row = conn.execute(
+                "SELECT * FROM research_reports WHERE project_id = ?", (project_id,)
+            ).fetchone()
+        if row is None:
+            return None
+        return {
+            "research": json.loads(row["research_json"]),
+            "fact_check": json.loads(row["fact_check_json"]),
+            "overall_verdict": row["overall_verdict"],
+            "overall_confidence": row["overall_confidence"],
+            "can_proceed": bool(row["can_proceed"]),
+            "created_at": row["created_at"],
+        }
 
     # ---------- delete ----------
     def delete_project(self, project_id: int) -> bool:

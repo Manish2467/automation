@@ -64,6 +64,9 @@ class ProjectService:
     def list_projects(self, limit: int = 100) -> list[Project]:
         return self.repo.list_projects(limit)
 
+    def get_research_report(self, project_id: int) -> dict | None:
+        return self.repo.get_research_report(project_id)
+
     # ---------- approval rules ----------
     @staticmethod
     def can_publish(project: Project) -> tuple[bool, str]:

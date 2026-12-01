@@ -55,3 +55,58 @@ def test_open_from_history_and_delete():
     at.button(key="delete_project").click().run()
     assert at.title[0].value == "New video"
     assert ProjectService().list_projects() == []
+
+
+# ---------------- Phase 2: research tab (fake OpenAI) ----------------
+import core.pipeline as pipeline_module  # noqa: E402
+from fact_checker.openai_fact_checker import OpenAIFactChecker  # noqa: E402
+from research.openai_researcher import OpenAIResearcher  # noqa: E402
+from tests.fakes import FakeClient, draft, fake_search_response  # noqa: E402
+
+
+def use_fake_openai(monkeypatch, verdict="Verified", support=("S1",), contra=()):
+    monkeypatch.setenv("OPENAI_API_KEY", "test-key-not-real")
+    monkeypatch.setattr(pipeline_module, "OpenAIResearcher",
+                        lambda: OpenAIResearcher(client=FakeClient(create_result=fake_search_response())))
+    monkeypatch.setattr(pipeline_module, "OpenAIFactChecker",
+                        lambda: OpenAIFactChecker(client=FakeClient(
+                            parse_result=draft(verdict, support, contra))))
+
+
+def all_text(at) -> str:
+    parts = [e.value for e in at.markdown] + [e.value for e in at.success] + \
+            [e.value for e in at.error] + [e.value for e in at.warning] + [e.value for e in at.info]
+    return "\n".join(str(p) for p in parts)
+
+
+def test_submit_runs_research_and_shows_verified_report(monkeypatch):
+    use_fake_openai(monkeypatch)
+    at = run_app()
+    at.text_area(key="topic_input").input("Octopuses have three hearts")
+    at.get("form_submit_button")[0].click().run()
+    assert not at.exception, at.exception
+    text = all_text(at)
+    assert "Overall verdict: Verified" in text
+    assert "https://www.nhm.ac.uk/octopus" in text  # real source link shown in evidence
+    assert at.button(key="run_research").label == "🔁 Re-run research"
+    assert len(at.dataframe) == 1
+
+
+def test_false_claim_shows_blocked_banner(monkeypatch):
+    use_fake_openai(monkeypatch, verdict="False", support=(), contra=("S2",))
+    at = run_app()
+    at.text_area(key="topic_input").input("The moon is made of cheese")
+    at.get("form_submit_button")[0].click().run()
+    assert not at.exception, at.exception
+    assert "Workflow stopped" in all_text(at)
+    assert at.button(key="approve_publish").disabled is True
+
+
+def test_without_key_project_is_saved_and_research_button_disabled():
+    at = run_app()
+    at.text_area(key="topic_input").input("Octopuses have three hearts")
+    at.get("form_submit_button")[0].click().run()
+    assert not at.exception, at.exception
+    assert at.title[0].value == "Project #1"
+    assert "OPENAI_API_KEY is not set" in all_text(at)
+    assert at.button(key="run_research").disabled is True

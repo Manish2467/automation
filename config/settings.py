@@ -49,6 +49,26 @@ API_KEYS: tuple[ApiKeyInfo, ...] = (
 )
 
 
+def openai_model() -> str:
+    """OpenAI model used for research and fact-checking (change it in .env)."""
+    return os.getenv("OPENAI_MODEL", "").strip() or "gpt-5.4-mini"
+
+
+class MissingApiKeyError(RuntimeError):
+    """Raised when a feature needs an API key that is not configured."""
+
+
+def require_key(env_name: str) -> str:
+    """Return the key's value for use in backend code, or raise a friendly error."""
+    value = os.getenv(env_name, "").strip()
+    if not value:
+        raise MissingApiKeyError(
+            f"{env_name} is not set. Add it to your .env file (or the environment) "
+            "and restart the app."
+        )
+    return value
+
+
 def data_dir() -> Path:
     """Folder where the database and generated files live (git-ignored)."""
     return Path(os.getenv("DATA_DIR", BASE_DIR / "data"))
