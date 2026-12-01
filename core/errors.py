@@ -16,6 +16,18 @@ _HINTS = {
 }
 
 
+def _body_message(exc: Exception) -> str:
+    """Some providers (e.g. Gemini) put the real reason in the error body."""
+    body = getattr(exc, "body", None)
+    if isinstance(body, list) and body:
+        body = body[0]
+    if isinstance(body, dict):
+        err = body.get("error", body)
+        if isinstance(err, dict) and err.get("message"):
+            return str(err["message"])
+    return ""
+
+
 def friendly_error(exc: Exception, provider: str = "", key: str = "") -> str:
     if isinstance(exc, MissingApiKeyError):
         return str(exc)
@@ -25,7 +37,10 @@ def friendly_error(exc: Exception, provider: str = "", key: str = "") -> str:
                 "pip install -r requirements.txt  — then restart the app.")
     if name == "AllProvidersFailed":
         return f"Every AI provider failed. {exc}"
-    detail = str(exc).strip()[:300]
+    detail = (str(exc).strip() + " " + _body_message(exc)).strip()[:300]
+    if name == "BadRequestError" and "api key" in detail.lower():
+        return _HINTS["AuthenticationError"].format(provider=provider or "The AI service",
+                                                     key=key or "the API key")
     if name == "RateLimitError" and any(
         w in detail.lower() for w in ("credit", "quota", "billing", "insufficient")
     ):

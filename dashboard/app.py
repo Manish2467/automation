@@ -141,9 +141,9 @@ def render_research_tab(project: Project) -> None:
 
     key_ok = settings.any_research_provider_configured()
     if not key_ok:
-        st.warning("No AI key is set, so research can't run yet. Add OPENAI_API_KEY "
-                   "(and optionally ANTHROPIC_API_KEY as a backup) to your .env file "
-                   "(see README) and restart the app.")
+        st.warning("No AI key is set, so research can't run yet. Add a FREE key — "
+                   "GROQ_API_KEY (console.groq.com) or GEMINI_API_KEY (aistudio.google.com) — "
+                   "to your .env file (see README) and restart the app.")
 
     report = service.get_research_report(project.id)
     if report is None:

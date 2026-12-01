@@ -82,9 +82,9 @@ def test_missing_key_message_reaches_the_step():
     service = ProjectService()
     pid = service.submit_topic("Some topic").id
     out = Pipeline(service).run_research(pid)  # real classes, no key set
-    assert "OPENAI_API_KEY is not set" in out.message
+    assert "No AI provider is set up" in out.message
     st, _ = steps(service, pid)
-    assert "OPENAI_API_KEY" in st[Stage.RESEARCH].message
+    assert "GROQ_API_KEY" in st[Stage.RESEARCH].message
 
 
 def test_rerun_replaces_report_and_unblocks():

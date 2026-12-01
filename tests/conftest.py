@@ -13,6 +13,9 @@ from config import settings  # noqa: E402  (loads .env, if present)
 # every other test so they can never call the paid API by accident.
 REAL_OPENAI_KEY = os.getenv("OPENAI_API_KEY", "")
 REAL_ANTHROPIC_KEY = os.getenv("ANTHROPIC_API_KEY", "")
+REAL_GROQ_KEY = os.getenv("GROQ_API_KEY", "")
+REAL_GEMINI_KEY = os.getenv("GEMINI_API_KEY", "")
+REAL_TAVILY_KEY = os.getenv("TAVILY_API_KEY", "")
 
 
 @pytest.fixture(autouse=True)

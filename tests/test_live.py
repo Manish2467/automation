@@ -14,18 +14,22 @@ from tests import conftest
 LIVE = os.getenv("RUN_LIVE_TESTS") == "1"
 HAS_OPENAI = bool(conftest.REAL_OPENAI_KEY)
 HAS_ANTHROPIC = bool(conftest.REAL_ANTHROPIC_KEY)
+HAS_GROQ = bool(conftest.REAL_GROQ_KEY)
+HAS_GEMINI = bool(conftest.REAL_GEMINI_KEY)
 
 
-def _run(monkeypatch, env_name, researcher_cls, checker_cls):
+def _run(monkeypatch, env_name, researcher_factory, checker_factory):
     # Read the key straight into the environment. It is never stored in a variable or
     # passed as an argument, so pytest can't print it in a failure report.
     monkeypatch.setenv(env_name, getattr(conftest, "REAL_" + env_name.replace("_API_KEY", "_KEY")))
+    if conftest.REAL_TAVILY_KEY:  # free search for Groq/Gemini (Wikipedia used otherwise)
+        monkeypatch.setenv("TAVILY_API_KEY", conftest.REAL_TAVILY_KEY)
     from core.pipeline import Pipeline
     from core.project_service import ProjectService
 
     service = ProjectService()
     pid = service.submit_topic("Octopuses have three hearts", "Something I heard", 30).id
-    outcome = Pipeline(service, researcher_cls(), checker_cls()).run_research(pid)
+    outcome = Pipeline(service, researcher_factory(), checker_factory()).run_research(pid)
     print("\nOutcome:", outcome.message)
     report = service.get_research_report(pid)
     assert report is not None, outcome.message
@@ -56,3 +60,21 @@ def test_claude_live(monkeypatch):
     from fact_checker.claude_fact_checker import ClaudeFactChecker
     from research.claude_researcher import ClaudeResearcher
     _run(monkeypatch, "ANTHROPIC_API_KEY", ClaudeResearcher, ClaudeFactChecker)
+
+
+@pytest.mark.skipif(not (LIVE and HAS_GROQ), reason="needs GROQ_API_KEY + RUN_LIVE_TESTS=1")
+def test_groq_live(monkeypatch):
+    from fact_checker.chat_fact_checker import ChatFactChecker
+    from llm.chat import GROQ, ChatLLM
+    from research.search_researcher import SearchThenWriteResearcher
+    _run(monkeypatch, "GROQ_API_KEY", lambda: SearchThenWriteResearcher(ChatLLM(GROQ)),
+         lambda: ChatFactChecker(ChatLLM(GROQ)))
+
+
+@pytest.mark.skipif(not (LIVE and HAS_GEMINI), reason="needs GEMINI_API_KEY + RUN_LIVE_TESTS=1")
+def test_gemini_live(monkeypatch):
+    from fact_checker.chat_fact_checker import ChatFactChecker
+    from llm.chat import GEMINI, ChatLLM
+    from research.search_researcher import SearchThenWriteResearcher
+    _run(monkeypatch, "GEMINI_API_KEY", lambda: SearchThenWriteResearcher(ChatLLM(GEMINI)),
+         lambda: ChatFactChecker(ChatLLM(GEMINI)))

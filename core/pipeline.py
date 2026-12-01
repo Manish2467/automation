@@ -9,16 +9,20 @@ import json
 import logging
 from dataclasses import dataclass
 
+from config import settings
 from core.errors import friendly_error
 from core.fallback import FallbackFactChecker, FallbackResearcher, Provider
 from core.project_service import ProjectService
 from database.models import ProjectStatus, Stage, StepStatus
 from fact_checker.models import FactCheckReport
+from fact_checker.chat_fact_checker import ChatFactChecker
 from fact_checker.claude_fact_checker import ClaudeFactChecker
 from fact_checker.openai_fact_checker import FactChecker, OpenAIFactChecker
 from research.claude_researcher import ClaudeResearcher
+from llm.chat import GEMINI, GROQ, ChatLLM
 from research.models import Researcher, ResearchResult
 from research.openai_researcher import OpenAIResearcher
+from research.search_researcher import SearchThenWriteResearcher
 
 log = logging.getLogger(__name__)
 
@@ -31,18 +35,31 @@ class ResearchOutcome:
     report: FactCheckReport | None = None
 
 
+def _build(kind: str) -> list[Provider]:
+    """Providers in the configured order (default: groq, gemini, openai, claude)."""
+    providers = []
+    for name in settings.ai_provider_order():
+        key = settings.AI_PROVIDERS[name]
+        if name in ("groq", "gemini"):
+            llm = ChatLLM(GROQ if name == "groq" else GEMINI)
+            impl = SearchThenWriteResearcher(llm) if kind == "research" else ChatFactChecker(llm)
+            label = llm.provider_name
+        elif name == "openai":
+            impl = OpenAIResearcher() if kind == "research" else OpenAIFactChecker()
+            label = "OpenAI"
+        else:
+            impl = ClaudeResearcher() if kind == "research" else ClaudeFactChecker()
+            label = "Claude"
+        providers.append(Provider(label, key, impl))
+    return providers
+
+
 def default_researcher() -> FallbackResearcher:
-    return FallbackResearcher([
-        Provider("OpenAI", "OPENAI_API_KEY", OpenAIResearcher()),
-        Provider("Claude", "ANTHROPIC_API_KEY", ClaudeResearcher()),
-    ])
+    return FallbackResearcher(_build("research"))
 
 
 def default_fact_checker() -> FallbackFactChecker:
-    return FallbackFactChecker([
-        Provider("OpenAI", "OPENAI_API_KEY", OpenAIFactChecker()),
-        Provider("Claude", "ANTHROPIC_API_KEY", ClaudeFactChecker()),
-    ])
+    return FallbackFactChecker(_build("fact_check"))
 
 
 def _with_note(message: str, impl: object) -> str:

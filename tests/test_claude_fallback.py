@@ -181,17 +181,22 @@ def test_both_down_marks_step_failed_with_both_reasons():
     assert "Claude" in steps[Stage.RESEARCH].message
 
 
-def test_no_keys_message_names_both_keys():
+def test_no_keys_message_lists_the_free_keys():
     service = ProjectService()
     pid = service.submit_topic("Some topic").id
     out = Pipeline(service).run_research(pid)
-    assert "OPENAI_API_KEY is not set" in out.message
-    assert "ANTHROPIC_API_KEY is not set" in out.message
+    assert "No AI provider is set up" in out.message
+    assert "GROQ_API_KEY" in out.message and "GEMINI_API_KEY" in out.message
 
 
-def test_default_order_is_openai_then_claude():
-    assert [p.name for p in default_researcher().providers] == ["OpenAI", "Claude"]
-    assert [p.name for p in default_fact_checker().providers] == ["OpenAI", "Claude"]
+def test_default_order_is_free_first():
+    assert [p.name for p in default_researcher().providers] == ["Groq", "Gemini", "OpenAI", "Claude"]
+    assert [p.name for p in default_fact_checker().providers] == ["Groq", "Gemini", "OpenAI", "Claude"]
+
+
+def test_provider_order_can_be_changed(monkeypatch):
+    monkeypatch.setenv("AI_PROVIDER_ORDER", "gemini, claude, nonsense")
+    assert [p.name for p in default_researcher().providers] == ["Gemini", "Claude"]
 
 
 # ---------- error wording ----------

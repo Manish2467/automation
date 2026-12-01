@@ -6,6 +6,7 @@ python-dotenv>=1.2,<2
 openai>=3.61,<4
 pydantic>=2,<3
 anthropic>=2.15,<3
+requests>=2.31,<3
 
 # Testing
 pytest>=9,<10

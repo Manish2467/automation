@@ -9,7 +9,7 @@ It's being built in phases:
 | Phase | What it adds | Status |
 |---|---|---|
 | 1 | Dashboard, database, topic submission | ✅ Done |
-| 2 | Research and fact-checking (OpenAI, with Claude as backup) | ✅ Built (live test pending your API keys) |
+| 2 | Research and fact-checking — free (Groq/Gemini + Tavily/Wikipedia); OpenAI/Claude optional | ✅ Built (live test pending your free keys) |
 | 3 | Script generation (30 / 60 / 90 s) | ⏳ Next |
 | 4 | ElevenLabs MP3 voiceover | — |
 | 5 | Video rendering (FFmpeg / Creatomate) | — |
@@ -23,8 +23,9 @@ dashboard/          The screen you use (Streamlit). Never sees API keys.
 core/               The "manager": checks your input and runs each step in order.
 database/           Saves projects and their progress in a SQLite file.
 config/             Settings. Reads API keys from your private .env file.
-research/           Web research: OpenAI first, Claude as backup
-fact_checker/       Claim-by-claim verdicts + safety rules (OpenAI first, Claude as backup)
+llm/                Free chat AIs (Groq, Gemini) through one shared client
+research/           Web research: free search (Tavily, Wikipedia) or OpenAI/Claude built-in search
+fact_checker/       Claim-by-claim verdicts + safety rules
 script_generator/   Phase 3
 audio_generator/    Phase 4
 video_generator/    Phase 5
@@ -69,12 +70,27 @@ You need Python 3.10 or newer. Check by running `python3 --version` in a termina
    cp .env.example .env
    ```
 
-   Open `.env` in a text editor and paste your keys, with no spaces or quotes:
-   - `OPENAI_API_KEY=` your OpenAI key (https://platform.openai.com/api-keys). This is the main one.
-   - `ANTHROPIC_API_KEY=` your Claude key (https://console.anthropic.com). Optional backup:
-     if OpenAI fails (bad key, out of credit, outage), Claude takes over automatically.
+   Open `.env` in a text editor and paste your keys (no spaces, no quotes).
+   **Everything below is free — no credit card needed.** You need at least one AI key:
 
-   Save the file and restart the app. You need at least one of the two keys.
+   | Key | What it's for | Where to get it (free) |
+   |---|---|---|
+   | `GROQ_API_KEY` | Main AI | https://console.groq.com/keys |
+   | `GEMINI_API_KEY` | Backup AI | https://aistudio.google.com/apikey |
+   | `TAVILY_API_KEY` | Web search, 1,000/month | https://app.tavily.com |
+
+   Without a Tavily key the app searches Wikipedia instead (free, no key). Wikipedia is
+   fine for well-known facts but weak for recent news, so fact-checks will often say
+   "Insufficient evidence" for news topics.
+
+   `OPENAI_API_KEY` and `ANTHROPIC_API_KEY` are optional **paid** extras. Leave them empty
+   to stay at $0.
+
+   Save the file and restart the app.
+
+   > Free tiers have daily/minute limits. If you hit one, the app waits and retries, then
+   > tries the next provider. On Gemini's free tier, Google may use your requests to
+   > improve its products. Don't put private information in topics.
 
 ## Run the app
 
@@ -86,9 +102,13 @@ Your browser opens at http://localhost:8501. To stop the app, press `Ctrl+C` in 
 
 ## How fact-checking works
 
-Every AI step tries **OpenAI first**. If OpenAI fails for any reason, it automatically
-tries **Claude** (`claude-opus-5-5`) instead. Research and fact-check fall back separately.
-The Research tab shows which AI did each step, and why it had to switch.
+Every AI step tries providers in this order: **Groq → Gemini → OpenAI → Claude**.
+Providers without a key are skipped. If one fails (limit reached, outage, bad key),
+the next one is tried. Change the order with `AI_PROVIDER_ORDER` in `.env`. Research and
+fact-check fall back separately, and the Research tab shows which AI and search engine were used.
+
+For the free AIs, **our code does the web search** (Tavily or Wikipedia) and hands the AI
+numbered results. The AI can only cite those numbers, so every link is a real search result.
 
 1. **Research.** The AI searches the web. Only URLs returned by the search itself are kept,
    numbered S1, S2, and so on.
@@ -110,8 +130,8 @@ Reports are saved in the database and as JSON in `data/projects/project_N/resear
 python -m pytest
 ```
 
-Most tests use fake OpenAI and Claude clients, so they're free and work offline. To test
-against the real APIs (a few cents each; each provider is tested on its own), run:
+Most tests use fake AI and search clients, so they're free and work offline. To test
+against the real APIs (each provider is tested on its own; free ones cost nothing), run:
 
 ```bash
 RUN_LIVE_TESTS=1 python -m pytest tests/test_live.py -s

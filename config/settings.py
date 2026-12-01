@@ -40,8 +40,11 @@ class ApiKeyInfo:
 # Every key the finished app will use. They are only *required* once the
 # phase that uses them is built.
 API_KEYS: tuple[ApiKeyInfo, ...] = (
-    ApiKeyInfo("OPENAI_API_KEY", "OpenAI (research, fact-checking, scripts)", 2),
-    ApiKeyInfo("ANTHROPIC_API_KEY", "Claude (backup if OpenAI fails)", 2),
+    ApiKeyInfo("GROQ_API_KEY", "Groq — FREE AI (main)", 2),
+    ApiKeyInfo("GEMINI_API_KEY", "Gemini — FREE AI (backup)", 2),
+    ApiKeyInfo("TAVILY_API_KEY", "Tavily — FREE web search (Wikipedia used if missing)", 2),
+    ApiKeyInfo("OPENAI_API_KEY", "OpenAI — paid, optional", 2),
+    ApiKeyInfo("ANTHROPIC_API_KEY", "Claude — paid, optional", 2),
     ApiKeyInfo("ELEVENLABS_API_KEY", "ElevenLabs (voiceover)", 4),
     ApiKeyInfo("CREATOMATE_API_KEY", "Creatomate (optional video rendering)", 5),
     ApiKeyInfo("YOUTUBE_CLIENT_SECRETS_FILE", "YouTube Shorts", 6),
@@ -60,15 +63,32 @@ def claude_model() -> str:
     return os.getenv("CLAUDE_MODEL", "").strip() or "claude-opus-5-5"
 
 
-# Research/fact-check providers, tried in this order. Each entry: (name, key).
-AI_PROVIDERS: tuple[tuple[str, str], ...] = (
-    ("OpenAI", "OPENAI_API_KEY"),
-    ("Claude", "ANTHROPIC_API_KEY"),
-)
+def groq_model() -> str:
+    return os.getenv("GROQ_MODEL", "").strip() or "openai/gpt-oss-120b"
+
+
+def gemini_model() -> str:
+    return os.getenv("GEMINI_MODEL", "").strip() or "gemini-flash-latest"
+
+
+# AI providers for research/fact-check, tried in this order (free ones first).
+# Change the order with AI_PROVIDER_ORDER in .env, e.g. "gemini,groq".
+AI_PROVIDERS: dict[str, str] = {
+    "groq": "GROQ_API_KEY",
+    "gemini": "GEMINI_API_KEY",
+    "openai": "OPENAI_API_KEY",
+    "claude": "ANTHROPIC_API_KEY",
+}
+
+
+def ai_provider_order() -> list[str]:
+    raw = os.getenv("AI_PROVIDER_ORDER", "").strip()
+    order = [p.strip().lower() for p in raw.split(",") if p.strip()] if raw else list(AI_PROVIDERS)
+    return [p for p in dict.fromkeys(order) if p in AI_PROVIDERS] or list(AI_PROVIDERS)
 
 
 def any_research_provider_configured() -> bool:
-    return any(is_key_configured(key) for _, key in AI_PROVIDERS)
+    return any(is_key_configured(key) for key in AI_PROVIDERS.values())
 
 
 class MissingApiKeyError(RuntimeError):
